@@ -85,6 +85,7 @@ where
     R::Action: Send + 'static,
 {
     /// A store on threads of its own, which stop when it's dropped.
+    #[cfg(not(target_family = "wasm"))]
     pub fn new(state: R::State, reducer: R) -> Result<Self, StoreError> {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)

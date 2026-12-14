@@ -15,8 +15,12 @@ name = "tca"
 path = "src/lib.rs"
 
 [dependencies]
-tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1.54.1", features = ["macros", "rt", "sync", "time"] }
 thiserror = "2.0.21"
+
+# Threads of its own for `Store::new`, where there are threads.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+tokio = { version = "1.54.1", features = ["rt-multi-thread"] }
 
 [[example]]
 name = "app_root"

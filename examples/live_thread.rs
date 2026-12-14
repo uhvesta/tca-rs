@@ -75,7 +75,13 @@ impl Feed for Arc<FakeFeed> {
                 .cloned()
                 .collect();
             for message in due {
-                if feed.drop_after.lock().unwrap().take_if(|last| message.seq > *last).is_some() {
+                if feed
+                    .drop_after
+                    .lock()
+                    .unwrap()
+                    .take_if(|last| message.seq > *last)
+                    .is_some()
+                {
                     let _ = send.send(Err(Dropped));
                     return Ok(messages);
                 }
@@ -93,7 +99,9 @@ enum Connection {
     Off,
     Following,
     /// Waiting to try again, after this many drops in a row.
-    Retrying { drops: u32 },
+    Retrying {
+        drops: u32,
+    },
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -183,7 +191,10 @@ fn message(seq: u64, text: &str) -> Message {
 fn thread(history: &[(u64, &str)]) -> (TestStore<Following>, TestClock, Arc<FakeFeed>) {
     let clock = TestClock::new();
     let feed = Arc::new(FakeFeed::default());
-    *feed.history.lock().unwrap() = history.iter().map(|(seq, text)| message(*seq, text)).collect();
+    *feed.history.lock().unwrap() = history
+        .iter()
+        .map(|(seq, text)| message(*seq, text))
+        .collect();
     let reducer = Following {
         feed: Arc::new(feed.clone()),
         clock: Arc::new(clock.clone()),
@@ -201,8 +212,12 @@ fn received(thread: &mut Thread, seq: u64, text: &str) {
 fn a_dropped_stream_resumes_after_the_last_message_it_had() {
     let (mut store, clock, feed) = thread(&[(1, "hi"), (2, "are you in?"), (3, "yes")]);
     *feed.drop_after.lock().unwrap() = Some(2);
-    store.send(ThreadAction::Follow, |s| s.connection = Connection::Following);
-    store.receive(ThreadAction::Received(message(1, "hi")), |s| received(s, 1, "hi"));
+    store.send(ThreadAction::Follow, |s| {
+        s.connection = Connection::Following
+    });
+    store.receive(ThreadAction::Received(message(1, "hi")), |s| {
+        received(s, 1, "hi")
+    });
     store.receive(ThreadAction::Received(message(2, "are you in?")), |s| {
         received(s, 2, "are you in?");
     });
@@ -211,7 +226,9 @@ fn a_dropped_stream_resumes_after_the_last_message_it_had() {
     });
     clock.advance(backoff(1));
     store.receive(ThreadAction::Follow, |_| {});
-    store.receive(ThreadAction::Received(message(3, "yes")), |s| received(s, 3, "yes"));
+    store.receive(ThreadAction::Received(message(3, "yes")), |s| {
+        received(s, 3, "yes")
+    });
     assert_eq!(*feed.opened.lock().unwrap(), [None, Some(2)]);
     store.send(ThreadAction::Stop, |s| s.connection = Connection::Off);
 }
@@ -219,8 +236,12 @@ fn a_dropped_stream_resumes_after_the_last_message_it_had() {
 #[test]
 fn new_messages_arrive_while_the_stream_is_open_and_stop_ends_it() {
     let (mut store, _clock, feed) = thread(&[(1, "hi")]);
-    store.send(ThreadAction::Follow, |s| s.connection = Connection::Following);
-    store.receive(ThreadAction::Received(message(1, "hi")), |s| received(s, 1, "hi"));
+    store.send(ThreadAction::Follow, |s| {
+        s.connection = Connection::Following
+    });
+    store.receive(ThreadAction::Received(message(1, "hi")), |s| {
+        received(s, 1, "hi")
+    });
     assert!(feed.post(2, "lunch?"));
     store.receive(ThreadAction::Received(message(2, "lunch?")), |s| {
         received(s, 2, "lunch?");
@@ -234,8 +255,12 @@ fn new_messages_arrive_while_the_stream_is_open_and_stop_ends_it() {
 #[test]
 fn a_message_sent_again_after_a_reconnect_is_shown_once() {
     let (mut store, _clock, feed) = thread(&[(1, "hi")]);
-    store.send(ThreadAction::Follow, |s| s.connection = Connection::Following);
-    store.receive(ThreadAction::Received(message(1, "hi")), |s| received(s, 1, "hi"));
+    store.send(ThreadAction::Follow, |s| {
+        s.connection = Connection::Following
+    });
+    store.receive(ThreadAction::Received(message(1, "hi")), |s| {
+        received(s, 1, "hi")
+    });
     feed.post(1, "hi");
     store.receive(ThreadAction::Received(message(1, "hi")), |_| {});
     store.send(ThreadAction::Stop, |s| s.connection = Connection::Off);
@@ -245,8 +270,12 @@ fn a_message_sent_again_after_a_reconnect_is_shown_once() {
 fn stopping_while_waiting_to_retry_cancels_the_retry() {
     let (mut store, clock, feed) = thread(&[(1, "hi"), (2, "there")]);
     *feed.drop_after.lock().unwrap() = Some(1);
-    store.send(ThreadAction::Follow, |s| s.connection = Connection::Following);
-    store.receive(ThreadAction::Received(message(1, "hi")), |s| received(s, 1, "hi"));
+    store.send(ThreadAction::Follow, |s| {
+        s.connection = Connection::Following
+    });
+    store.receive(ThreadAction::Received(message(1, "hi")), |s| {
+        received(s, 1, "hi")
+    });
     store.receive(ThreadAction::Ended(StreamEnd::Failed(Dropped)), |s| {
         s.connection = Connection::Retrying { drops: 1 };
     });

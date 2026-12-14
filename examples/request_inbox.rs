@@ -199,50 +199,83 @@ fn answering(store_state: &mut Inbox, id: u32, answer: Option<Answer>) {
 #[test]
 fn two_rows_answered_at_once_are_both_sent_and_both_leave_the_list() {
     let (mut store, clock) = inbox();
-    store.send(InboxAction::Row(RequestId(1), RowAction::Answer(Answer::Approve)), |s| {
-        answering(s, 1, Some(Answer::Approve));
-    });
+    store.send(
+        InboxAction::Row(RequestId(1), RowAction::Answer(Answer::Approve)),
+        |s| {
+            answering(s, 1, Some(Answer::Approve));
+        },
+    );
     // Same cancel id, cancelling in flight, but another row: row 1's
     // answer keeps running.
-    store.send(InboxAction::Row(RequestId(2), RowAction::Answer(Answer::Decline)), |s| {
-        answering(s, 2, Some(Answer::Decline));
-    });
+    store.send(
+        InboxAction::Row(RequestId(2), RowAction::Answer(Answer::Decline)),
+        |s| {
+            answering(s, 2, Some(Answer::Decline));
+        },
+    );
     clock.advance(UNDO_WINDOW);
-    store.receive(InboxAction::Row(RequestId(1), RowAction::Sent(Answer::Approve)), |_| {});
-    store.receive(InboxAction::Row(RequestId(2), RowAction::Sent(Answer::Decline)), |_| {});
     store.receive(
-        InboxAction::Row(RequestId(1), RowAction::Delegate(RowDelegate::Answered(Answer::Approve))),
+        InboxAction::Row(RequestId(1), RowAction::Sent(Answer::Approve)),
+        |_| {},
+    );
+    store.receive(
+        InboxAction::Row(RequestId(2), RowAction::Sent(Answer::Decline)),
+        |_| {},
+    );
+    store.receive(
+        InboxAction::Row(
+            RequestId(1),
+            RowAction::Delegate(RowDelegate::Answered(Answer::Approve)),
+        ),
         |s| {
             s.requests.remove(&RequestId(1));
             s.approved.push("ana".into());
         },
     );
     store.receive(
-        InboxAction::Row(RequestId(2), RowAction::Delegate(RowDelegate::Answered(Answer::Decline))),
+        InboxAction::Row(
+            RequestId(2),
+            RowAction::Delegate(RowDelegate::Answered(Answer::Decline)),
+        ),
         |s| {
             s.requests.remove(&RequestId(2));
             s.declined = 1;
         },
     );
-    assert_eq!(store.state().requests.ids().collect::<Vec<_>>(), [RequestId(3)]);
+    assert_eq!(
+        store.state().requests.ids().collect::<Vec<_>>(),
+        [RequestId(3)]
+    );
 }
 
 #[test]
 fn undoing_one_row_leaves_the_others_answer_running() {
     let (mut store, clock) = inbox();
-    store.send(InboxAction::Row(RequestId(1), RowAction::Answer(Answer::Approve)), |s| {
-        answering(s, 1, Some(Answer::Approve));
-    });
-    store.send(InboxAction::Row(RequestId(3), RowAction::Answer(Answer::Approve)), |s| {
-        answering(s, 3, Some(Answer::Approve));
-    });
+    store.send(
+        InboxAction::Row(RequestId(1), RowAction::Answer(Answer::Approve)),
+        |s| {
+            answering(s, 1, Some(Answer::Approve));
+        },
+    );
+    store.send(
+        InboxAction::Row(RequestId(3), RowAction::Answer(Answer::Approve)),
+        |s| {
+            answering(s, 3, Some(Answer::Approve));
+        },
+    );
     store.send(InboxAction::Row(RequestId(1), RowAction::Undo), |s| {
         answering(s, 1, None);
     });
     clock.advance(UNDO_WINDOW);
-    store.receive(InboxAction::Row(RequestId(3), RowAction::Sent(Answer::Approve)), |_| {});
     store.receive(
-        InboxAction::Row(RequestId(3), RowAction::Delegate(RowDelegate::Answered(Answer::Approve))),
+        InboxAction::Row(RequestId(3), RowAction::Sent(Answer::Approve)),
+        |_| {},
+    );
+    store.receive(
+        InboxAction::Row(
+            RequestId(3),
+            RowAction::Delegate(RowDelegate::Answered(Answer::Approve)),
+        ),
         |s| {
             s.requests.remove(&RequestId(3));
             s.approved.push("cy".into());
@@ -254,20 +287,32 @@ fn undoing_one_row_leaves_the_others_answer_running() {
 #[test]
 fn changing_an_answer_restarts_its_window_and_sends_only_the_last() {
     let (mut store, clock) = inbox();
-    store.send(InboxAction::Row(RequestId(2), RowAction::Answer(Answer::Approve)), |s| {
-        answering(s, 2, Some(Answer::Approve));
-    });
+    store.send(
+        InboxAction::Row(RequestId(2), RowAction::Answer(Answer::Approve)),
+        |s| {
+            answering(s, 2, Some(Answer::Approve));
+        },
+    );
     clock.advance(Duration::from_secs(2));
-    store.send(InboxAction::Row(RequestId(2), RowAction::Answer(Answer::Decline)), |s| {
-        answering(s, 2, Some(Answer::Decline));
-    });
+    store.send(
+        InboxAction::Row(RequestId(2), RowAction::Answer(Answer::Decline)),
+        |s| {
+            answering(s, 2, Some(Answer::Decline));
+        },
+    );
     // The first answer's window would have ended here.
     clock.advance(Duration::from_secs(1));
     store.send(InboxAction::Row(RequestId(1), RowAction::Undo), |_| {});
     clock.advance(Duration::from_secs(2));
-    store.receive(InboxAction::Row(RequestId(2), RowAction::Sent(Answer::Decline)), |_| {});
     store.receive(
-        InboxAction::Row(RequestId(2), RowAction::Delegate(RowDelegate::Answered(Answer::Decline))),
+        InboxAction::Row(RequestId(2), RowAction::Sent(Answer::Decline)),
+        |_| {},
+    );
+    store.receive(
+        InboxAction::Row(
+            RequestId(2),
+            RowAction::Delegate(RowDelegate::Answered(Answer::Decline)),
+        ),
         |s| {
             s.requests.remove(&RequestId(2));
             s.declined = 1;
@@ -278,20 +323,32 @@ fn changing_an_answer_restarts_its_window_and_sends_only_the_last() {
 #[test]
 fn removing_a_row_cancels_the_answer_it_was_about_to_send() {
     let (mut store, clock) = inbox();
-    store.send(InboxAction::Row(RequestId(1), RowAction::Answer(Answer::Approve)), |s| {
-        answering(s, 1, Some(Answer::Approve));
-    });
-    store.send(InboxAction::Row(RequestId(2), RowAction::Answer(Answer::Approve)), |s| {
-        answering(s, 2, Some(Answer::Approve));
-    });
+    store.send(
+        InboxAction::Row(RequestId(1), RowAction::Answer(Answer::Approve)),
+        |s| {
+            answering(s, 1, Some(Answer::Approve));
+        },
+    );
+    store.send(
+        InboxAction::Row(RequestId(2), RowAction::Answer(Answer::Approve)),
+        |s| {
+            answering(s, 2, Some(Answer::Approve));
+        },
+    );
     store.send(InboxAction::Remove(RequestId(1)), |s| {
         s.requests.remove(&RequestId(1));
     });
     clock.advance(UNDO_WINDOW);
     // Only row 2's answer goes out; nobody approved ana.
-    store.receive(InboxAction::Row(RequestId(2), RowAction::Sent(Answer::Approve)), |_| {});
     store.receive(
-        InboxAction::Row(RequestId(2), RowAction::Delegate(RowDelegate::Answered(Answer::Approve))),
+        InboxAction::Row(RequestId(2), RowAction::Sent(Answer::Approve)),
+        |_| {},
+    );
+    store.receive(
+        InboxAction::Row(
+            RequestId(2),
+            RowAction::Delegate(RowDelegate::Answered(Answer::Approve)),
+        ),
         |s| {
             s.requests.remove(&RequestId(2));
             s.approved.push("bo".into());
@@ -306,6 +363,9 @@ fn an_action_for_a_row_no_longer_there_does_nothing() {
     store.send(InboxAction::Remove(RequestId(3)), |s| {
         s.requests.remove(&RequestId(3));
     });
-    store.send(InboxAction::Row(RequestId(3), RowAction::Answer(Answer::Approve)), |_| {});
+    store.send(
+        InboxAction::Row(RequestId(3), RowAction::Answer(Answer::Approve)),
+        |_| {},
+    );
     store.finish();
 }

@@ -52,6 +52,9 @@ store.receive(Action::Added, |_| {});
   UI thread: `send` reduces the action and tells observers before it returns,
   with no channel or lock, and its state needn't be `Send`. What its effects
   send later is reduced by its `run` future, on that same thread.
+- **In the browser:** `LocalStore::with_spawner` runs effects through any
+  spawner, such as `wasm_bindgen_futures::spawn_local`, so a store builds for
+  `wasm32-unknown-unknown` with no thread to run a runtime on.
 - **Navigation:** `PresentationState` and `PresentationAction` hold a
   sheet or popover; `if_presented` runs the child on it, drops actions that
   come once it's gone and cancels its effects when it's dismissed, from the

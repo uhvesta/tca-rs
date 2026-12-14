@@ -12,7 +12,7 @@ use std::task::{Poll, Waker};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 
-use crate::effect::{EFFECT_QUEUE, Room, Sender};
+use crate::effect::{BoxFuture, EFFECT_QUEUE, Room, Sender};
 use crate::reducer::Reducer;
 use crate::runner::Runner;
 use crate::store::{Observation, StoreError};
@@ -92,6 +92,40 @@ where
     /// A store whose effects run on `runtime`, which must be running for as
     /// long as they do.
     pub fn on(runtime: &Handle, state: R::State, reducer: R) -> Self {
+        let runtime = runtime.clone();
+        Self::with_spawner(
+            move |future| {
+                runtime.spawn(future);
+            },
+            state,
+            reducer,
+        )
+    }
+
+    /// A store whose effects run through `spawn`, which starts each future
+    /// it's given and polls it to the end on its own. In a browser, that's
+    /// `wasm_bindgen_futures::spawn_local`, as there's no thread to run a
+    /// runtime on:
+    ///
+    /// ```
+    /// # fn spawn_local(_: impl std::future::Future<Output = ()> + 'static) {}
+    /// let store = tca::LocalStore::with_spawner(
+    ///     |future| spawn_local(future),
+    ///     0,
+    ///     tca::reducer(|n: &mut i64, by: i64| { *n += by; tca::Effect::none() }),
+    /// );
+    /// store.send(2);
+    /// assert_eq!(store.with_state(|n| *n), 2);
+    /// ```
+    ///
+    /// Timers still need a runtime: [`SystemClock`](crate::SystemClock)
+    /// sleeps on tokio's, so in a browser give reducers a clock of your
+    /// own.
+    pub fn with_spawner(
+        spawn: impl Fn(BoxFuture<()>) + Send + Sync + 'static,
+        state: R::State,
+        reducer: R,
+    ) -> Self {
         let (actions, received) = mpsc::unbounded_channel();
         // Weak, so effects still running don't keep the channel open once
         // the store is gone.
@@ -117,7 +151,7 @@ where
                 _actions: actions,
                 room,
                 send,
-                runner: Runner::new(runtime.clone()),
+                runner: Runner::with(Arc::new(spawn)),
                 running: RefCell::new(None),
             }),
         }

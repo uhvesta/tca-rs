@@ -122,7 +122,8 @@ fn a_subscriber_may_read_the_value_it_is_told_of() {
     let reader = settings.clone();
     let read = Arc::new(Mutex::new(None));
     let seen = read.clone();
-    let _subscribed = settings.subscribe(move |_| *seen.lock().unwrap() = Some(reader.get().theme.clone()));
+    let _subscribed =
+        settings.subscribe(move |_| *seen.lock().unwrap() = Some(reader.get().theme.clone()));
     settings.update(|s| s.theme = "dark".into());
     assert_eq!(read.lock().unwrap().as_deref(), Some("dark"));
 }

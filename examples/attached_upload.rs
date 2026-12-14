@@ -101,7 +101,9 @@ impl EventStream for Frames {
     type Item = u64;
     type Error = Infallible;
 
-    fn next(&mut self) -> Pin<Box<dyn Future<Output = Option<Result<u64, Infallible>>> + Send + '_>> {
+    fn next(
+        &mut self,
+    ) -> Pin<Box<dyn Future<Output = Option<Result<u64, Infallible>>> + Send + '_>> {
         Box::pin(self.frames.recv())
     }
 }
@@ -135,12 +137,12 @@ impl Reducer for Uploading {
 
     fn reduce(&self, upload: &mut Upload, action: UploadAction) -> Effect<UploadAction> {
         match action {
-            UploadAction::Start => Effect::stream(
-                self.transport.upload(),
-                UploadAction::Progress,
-                |_| UploadAction::Finished,
-            )
-            .cancellable(STREAM, false),
+            UploadAction::Start => {
+                Effect::stream(self.transport.upload(), UploadAction::Progress, |_| {
+                    UploadAction::Finished
+                })
+                .cancellable(STREAM, false)
+            }
             UploadAction::Progress(sent) => {
                 upload.sent = sent;
                 Effect::none()
@@ -296,7 +298,9 @@ fn with_option_detaching_leaves_the_stream_running() {
 #[test]
 fn with_a_presentation_dismissing_stops_the_stream() {
     let (mut store, transport) = presented();
-    store.send(FolderAction::Attach, |s| s.upload.present(Upload::default()));
+    store.send(FolderAction::Attach, |s| {
+        s.upload.present(Upload::default())
+    });
     assert!(transport.frame(0, 10));
     store.receive(progress(10), |s| s.upload = uploaded(10).into());
     store.send(FolderAction::Upload(PresentationAction::Dismiss), |s| {
@@ -327,11 +331,15 @@ fn with_option_a_late_frame_from_upload_one_lands_on_upload_two() {
 #[test]
 fn with_a_presentation_upload_ones_frames_never_reach_upload_two() {
     let (mut store, transport) = presented();
-    store.send(FolderAction::Attach, |s| s.upload.present(Upload::default()));
+    store.send(FolderAction::Attach, |s| {
+        s.upload.present(Upload::default())
+    });
     store.send(FolderAction::Upload(PresentationAction::Dismiss), |s| {
         s.upload = PresentationState::none();
     });
-    store.send(FolderAction::Attach, |s| s.upload.present(Upload::default()));
+    store.send(FolderAction::Attach, |s| {
+        s.upload.present(Upload::default())
+    });
     assert!(!transport.frame(0, 70));
     // Upload 2's own frames still arrive.
     assert!(transport.frame(1, 5));
@@ -346,8 +354,12 @@ fn with_a_presentation_upload_ones_frames_never_reach_upload_two() {
 #[test]
 fn with_a_presentation_attaching_over_an_upload_ends_it_first() {
     let (mut store, transport) = presented();
-    store.send(FolderAction::Attach, |s| s.upload.present(Upload::default()));
-    store.send(FolderAction::Attach, |s| s.upload.present(Upload::default()));
+    store.send(FolderAction::Attach, |s| {
+        s.upload.present(Upload::default())
+    });
+    store.send(FolderAction::Attach, |s| {
+        s.upload.present(Upload::default())
+    });
     assert_eq!(transport.open_streams(), 1);
     assert!(!transport.frame(0, 70));
     store.send(FolderAction::Upload(PresentationAction::Dismiss), |s| {
@@ -363,7 +375,9 @@ fn with_option_a_finished_upload_cannot_end_itself() {
     let (mut store, transport) = plain();
     store.send(PlainAction::Attach, |s| s.upload = uploaded(0));
     transport.close(0);
-    store.receive(PlainAction::Upload(UploadAction::Finished), |s| s.finished = 1);
+    store.receive(PlainAction::Upload(UploadAction::Finished), |s| {
+        s.finished = 1
+    });
     // Its `Effect::dismiss` went nowhere: the parent must drop it by hand.
     assert!(store.state().upload.is_some());
     store.finish();
@@ -372,7 +386,9 @@ fn with_option_a_finished_upload_cannot_end_itself() {
 #[test]
 fn with_a_presentation_a_finished_upload_ends_itself() {
     let (mut store, transport) = presented();
-    store.send(FolderAction::Attach, |s| s.upload.present(Upload::default()));
+    store.send(FolderAction::Attach, |s| {
+        s.upload.present(Upload::default())
+    });
     transport.close(0);
     store.receive(
         FolderAction::Upload(PresentationAction::Presented(UploadAction::Finished)),

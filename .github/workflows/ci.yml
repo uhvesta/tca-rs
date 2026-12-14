@@ -13,7 +13,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+          targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --all-targets --locked
       - run: cargo test --doc --locked
       - run: cargo clippy --all-targets --locked
+      - name: Build for the browser
+        run: cargo build --lib --target wasm32-unknown-unknown --locked

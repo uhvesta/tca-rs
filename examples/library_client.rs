@@ -35,7 +35,9 @@ struct Book {
 #[derive(Clone, Debug, PartialEq)]
 enum LibraryError {
     /// The shelf couldn't be read at all.
-    Unreachable { reason: String },
+    Unreachable {
+        reason: String,
+    },
     NoSuchBook(BookId),
 }
 
@@ -75,11 +77,10 @@ impl Library for ShelfOnDisk {
     fn books(&self) -> BoxFuture<Result<Vec<Book>, LibraryError>> {
         let path = self.folder.join("shelf.tsv");
         Box::pin(async move {
-            let text = std::fs::read_to_string(&path).map_err(|error| {
-                LibraryError::Unreachable {
+            let text =
+                std::fs::read_to_string(&path).map_err(|error| LibraryError::Unreachable {
                     reason: format!("{}: {error}", path.display()),
-                }
-            })?;
+                })?;
             Ok(text
                 .lines()
                 .filter_map(|line| {
@@ -244,7 +245,10 @@ fn book(id: u32, title: &str) -> Book {
 /// the fake.
 fn shelf(fake: &Arc<FakeLibrary>) -> Result<TestStore<Shelving>, DependencyError> {
     let dependencies = live().with::<Arc<dyn Library>>(Arc::new(fake.clone()));
-    Ok(TestStore::new(Shelf::default(), Shelving::new(&dependencies)?))
+    Ok(TestStore::new(
+        Shelf::default(),
+        Shelving::new(&dependencies)?,
+    ))
 }
 
 #[test]
@@ -313,7 +317,10 @@ fn a_book_the_library_refuses_to_mark_is_put_back() -> Result<(), DependencyErro
         },
     );
     // Removed from the library since the shelf loaded.
-    fake.books.lock().unwrap().retain(|book| book.id != BookId(2));
+    fake.books
+        .lock()
+        .unwrap()
+        .retain(|book| book.id != BookId(2));
     store.send(ShelfAction::MarkRead(BookId(2)), |s| s.books[1].read = true);
     store.receive(
         ShelfAction::Marked(BookId(2), Err(LibraryError::NoSuchBook(BookId(2)))),

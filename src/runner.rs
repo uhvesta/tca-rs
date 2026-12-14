@@ -5,8 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::runtime::Handle;
-use tokio::sync::watch;
-use tokio::task::JoinSet;
+use tokio::sync::{mpsc, watch};
 
 use crate::effect::{BoxFuture, CancelId, Effect, Job, Kind, Sender};
 
@@ -15,10 +14,14 @@ type Token = Arc<watch::Sender<bool>>;
 
 type Cancels = Arc<Mutex<HashMap<CancelId, Vec<Token>>>>;
 
-/// Runs effects on a runtime, keeping which are running under which ids.
+/// Starts a future that runs on its own: on a tokio runtime, or on the
+/// browser's event loop.
+pub(crate) type Spawn = Arc<dyn Fn(BoxFuture<()>) + Send + Sync>;
+
+/// Runs effects with a spawner, keeping which are running under which ids.
 #[derive(Clone)]
 pub(crate) struct Runner {
-    handle: Handle,
+    spawn: Spawn,
     cancels: Cancels,
     running: Arc<AtomicUsize>,
     /// Moved on by [`Runner::cancel_all`]; an effect stops once it moves
@@ -42,8 +45,14 @@ enum Ready<A> {
 
 impl Runner {
     pub(crate) fn new(handle: Handle) -> Self {
+        Self::with(Arc::new(move |future| {
+            handle.spawn(future);
+        }))
+    }
+
+    pub(crate) fn with(spawn: Spawn) -> Self {
         Self {
-            handle,
+            spawn,
             cancels: Arc::default(),
             running: Arc::default(),
             stops: Arc::new(watch::channel(0).0),
@@ -66,13 +75,14 @@ impl Runner {
         let cancels = self.cancels.clone();
         let mut stops = self.stops.subscribe();
         let started = *stops.borrow_and_update();
-        self.handle.spawn(async move {
+        let spawn = self.spawn.clone();
+        (self.spawn)(Box::pin(async move {
             let _running = running;
             tokio::select! {
-                () = drive(ready, send, cancels) => {}
+                () = drive(ready, send, cancels, spawn) => {}
                 _ = stops.wait_for(|now| *now != started) => {}
             }
-        });
+        }));
     }
 
     /// Stops every effect.
@@ -190,22 +200,49 @@ fn forget(id: &CancelId, token: &Token, cancels: &Cancels) {
     }
 }
 
-fn drive<A: Send + 'static>(ready: Ready<A>, send: Sender<A>, cancels: Cancels) -> BoxFuture<()> {
+/// Stops the effects a merge started once it's dropped, as cancelling does.
+struct StopOnDrop(Arc<watch::Sender<bool>>);
+
+impl Drop for StopOnDrop {
+    fn drop(&mut self) {
+        self.0.send_replace(true);
+    }
+}
+
+fn drive<A: Send + 'static>(
+    ready: Ready<A>,
+    send: Sender<A>,
+    cancels: Cancels,
+    spawn: Spawn,
+) -> BoxFuture<()> {
     Box::pin(async move {
         match ready {
             Ready::Job(job) => job(send).await,
             Ready::Merge(all) => {
-                // Dropping the set, as cancelling does, stops them all.
-                let mut set = JoinSet::new();
+                // Each runs on its own, so they run side by side; this ends
+                // once every one has dropped its sender.
+                let stop = StopOnDrop(Arc::new(watch::channel(false).0));
+                let (done, mut finished) = mpsc::channel::<()>(1);
                 for ready in all {
-                    set.spawn(drive(ready, send.clone(), cancels.clone()));
+                    let effect = drive(ready, send.clone(), cancels.clone(), spawn.clone());
+                    let mut stopped = stop.0.subscribe();
+                    let done = done.clone();
+                    spawn(Box::pin(async move {
+                        tokio::select! {
+                            () = effect => {}
+                            _ = stopped.wait_for(|stopped| *stopped) => {}
+                        }
+                        drop(done);
+                    }));
                 }
-                while set.join_next().await.is_some() {}
+                drop(done);
+                let _ = finished.recv().await;
+                drop(stop);
             }
             Ready::Concat(effects) => {
                 for effect in effects {
                     if let Some(ready) = prepare(effect, &send, &cancels) {
-                        drive(ready, send.clone(), cancels.clone()).await;
+                        drive(ready, send.clone(), cancels.clone(), spawn.clone()).await;
                     }
                 }
             }
@@ -213,7 +250,7 @@ fn drive<A: Send + 'static>(ready: Ready<A>, send: Sender<A>, cancels: Cancels) 
                 let mut cancelled = token.subscribe();
                 let guarded = guard(&send, &token);
                 tokio::select! {
-                    () = drive(*effect, guarded, cancels.clone()) => {}
+                    () = drive(*effect, guarded, cancels.clone(), spawn) => {}
                     _ = cancelled.wait_for(|cancelled| *cancelled) => {}
                 }
                 forget(&id, &token, &cancels);

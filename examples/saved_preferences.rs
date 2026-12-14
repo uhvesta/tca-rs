@@ -90,7 +90,11 @@ impl Reducer for Editing {
     type State = PreferencesScreen;
     type Action = PreferencesAction;
 
-    fn reduce(&self, screen: &mut PreferencesScreen, action: PreferencesAction) -> Effect<PreferencesAction> {
+    fn reduce(
+        &self,
+        screen: &mut PreferencesScreen,
+        action: PreferencesAction,
+    ) -> Effect<PreferencesAction> {
         match action {
             PreferencesAction::Open(section) => screen.section = section,
             PreferencesAction::FontSize(size) => screen.preferences.font_size = size,
@@ -149,8 +153,17 @@ impl Codec<Preferences> for PreferencesCodec {
 
 type Screen = Persisting<Editing, Preferences, PreferencesCodec>;
 
-fn persistence(storage: Arc<dyn Storage>, clock: &TestClock) -> Persistence<Preferences, PreferencesCodec> {
-    Persistence::new(KEY, storage, PreferencesCodec, Arc::new(clock.clone()), SAVE_AFTER)
+fn persistence(
+    storage: Arc<dyn Storage>,
+    clock: &TestClock,
+) -> Persistence<Preferences, PreferencesCodec> {
+    Persistence::new(
+        KEY,
+        storage,
+        PreferencesCodec,
+        Arc::new(clock.clone()),
+        SAVE_AFTER,
+    )
 }
 
 /// The screen as the app makes it: preferences restored, then the reducer
@@ -183,7 +196,9 @@ fn opening_a_section_saves_nothing() {
     let storage = MemoryStorage::new();
     let clock = TestClock::new();
     let mut store = screen(Arc::new(storage.clone()), &clock);
-    store.send(PreferencesAction::Open(Section::Sync), |s| s.section = Section::Sync);
+    store.send(PreferencesAction::Open(Section::Sync), |s| {
+        s.section = Section::Sync
+    });
     clock.advance(SAVE_AFTER);
     store.settle();
     assert_eq!(saved(&storage), None);
@@ -195,7 +210,9 @@ fn a_burst_of_changes_is_saved_once_after_it_pauses() {
     let clock = TestClock::new();
     let mut store = screen(Arc::new(storage.clone()), &clock);
     for size in [15, 16, 17, 18] {
-        store.send(PreferencesAction::FontSize(size), |s| s.preferences.font_size = size);
+        store.send(PreferencesAction::FontSize(size), |s| {
+            s.preferences.font_size = size
+        });
         clock.advance(SAVE_AFTER / 4);
         store.settle();
         // Still changing: nothing written yet.
@@ -217,7 +234,9 @@ fn preferences_saved_before_a_restart_are_restored_and_the_rest_starts_new() {
     store.send(PreferencesAction::SyncOnCellular(true), |s| {
         s.preferences.sync_on_cellular = true;
     });
-    store.send(PreferencesAction::Open(Section::Sync), |s| s.section = Section::Sync);
+    store.send(PreferencesAction::Open(Section::Sync), |s| {
+        s.section = Section::Sync
+    });
     clock.advance(SAVE_AFTER);
     store.finish();
 
@@ -268,7 +287,9 @@ impl Storage for FullDisk {
 fn a_save_that_fails_comes_back_as_an_action_for_the_screen_to_show() {
     let clock = TestClock::new();
     let mut store = screen(Arc::new(FullDisk), &clock);
-    store.send(PreferencesAction::FontSize(20), |s| s.preferences.font_size = 20);
+    store.send(PreferencesAction::FontSize(20), |s| {
+        s.preferences.font_size = 20
+    });
     clock.advance(SAVE_AFTER);
     store.receive(PreferencesAction::SaveFailed(SaveFailure::Storage), |s| {
         s.save_failed = Some(SaveFailure::Storage);

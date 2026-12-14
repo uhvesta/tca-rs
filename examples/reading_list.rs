@@ -62,7 +62,9 @@ enum SyncStatus {
     Idle,
     Syncing,
     /// When it last finished, on the reducer's clock, for "synced 2m ago".
-    Synced { at: Duration },
+    Synced {
+        at: Duration,
+    },
 }
 
 #[derive(Debug, PartialEq)]
@@ -186,10 +188,7 @@ impl Reducer for Listing {
 fn reading_list() -> (TestStore<Listing>, TestClock) {
     let clock = TestClock::new();
     let state = ReadingList {
-        books: vec![
-            book("Middlemarch", "Eliot"),
-            book("Bleak House", "Dickens"),
-        ],
+        books: vec![book("Middlemarch", "Eliot"), book("Bleak House", "Dickens")],
         ..ReadingList::default()
     };
     let reducer = Listing {
