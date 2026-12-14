@@ -95,10 +95,7 @@ fn changing_one_row_of_ten_thousand_tells_only_that_rows_observer() {
     // Setting a row to what it is changes nothing.
     store.send(Action::Set(10, 0));
     store.send(Action::Rename("done".into()));
-    assert_eq!(
-        titles.recv_timeout(Duration::from_secs(5)).unwrap(),
-        "done"
-    );
+    assert_eq!(titles.recv_timeout(Duration::from_secs(5)).unwrap(), "done");
 
     let told = told.lock().unwrap();
     assert_eq!(told.rows, [4_321]);

@@ -208,7 +208,10 @@ impl<T> StackState<T> {
             return Effect::none();
         };
         let gone: Vec<StackElementId> = self.elements.drain(at..).map(|(id, _)| id).collect();
-        Effect::merge(gone.into_iter().map(|id| Effect::cancel(self.cancel_id(id))))
+        Effect::merge(
+            gone.into_iter()
+                .map(|id| Effect::cancel(self.cancel_id(id))),
+        )
     }
 
     /// Takes the top screen off, returning the effect that cancels its

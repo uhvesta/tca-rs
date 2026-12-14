@@ -234,9 +234,12 @@ fn a_draft_over_the_limit_is_cut_to_it() {
 #[test]
 fn sending_clears_the_draft_and_the_thread_posts_the_message() {
     let (mut store, clock) = thread(false);
-    store.send(composer(ComposerAction::Typed("  on my way ".into())), |s| {
-        s.draft = "  on my way ".into();
-    });
+    store.send(
+        composer(ComposerAction::Typed("  on my way ".into())),
+        |s| {
+            s.draft = "  on my way ".into();
+        },
+    );
     store.send(composer(ComposerAction::SendTapped), |s| s.draft.clear());
     store.receive(
         composer(ComposerAction::Delegate(ComposerDelegate::Send(
@@ -253,7 +256,9 @@ fn sending_clears_the_draft_and_the_thread_posts_the_message() {
         },
     );
     clock.advance(Duration::from_millis(200));
-    store.receive(ThreadAction::Delivered(0), |s| s.messages[0].pending = false);
+    store.receive(ThreadAction::Delivered(0), |s| {
+        s.messages[0].pending = false
+    });
 }
 
 #[test]

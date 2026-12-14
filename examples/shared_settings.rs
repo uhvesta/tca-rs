@@ -57,10 +57,16 @@ impl Reducer for Settings {
     type State = SettingsScreen;
     type Action = SettingsAction;
 
-    fn reduce(&self, screen: &mut SettingsScreen, action: SettingsAction) -> Effect<SettingsAction> {
+    fn reduce(
+        &self,
+        screen: &mut SettingsScreen,
+        action: SettingsAction,
+    ) -> Effect<SettingsAction> {
         match action {
             SettingsAction::FontSize(size) => {
-                screen.appearance.update(|a| a.font_size = size.clamp(10, 32));
+                screen
+                    .appearance
+                    .update(|a| a.font_size = size.clamp(10, 32));
             }
             SettingsAction::Theme(theme) => screen.appearance.update(|a| a.theme = theme),
         }
@@ -193,7 +199,10 @@ fn a_change_on_the_settings_screen_is_seen_by_every_feature() {
     let (mut store, appearance) = app();
     // The expected state shares the value with the real one, so a change
     // to it isn't a change of state. Check it by reading it.
-    store.send(AppAction::Settings(SettingsAction::Theme(Theme::Dark)), |_| {});
+    store.send(
+        AppAction::Settings(SettingsAction::Theme(Theme::Dark)),
+        |_| {},
+    );
     assert!(store.state().sidebar.dark());
     assert_eq!(store.state().reader.appearance.get().theme, Theme::Dark);
     assert_eq!(appearance.get().theme, Theme::Dark);

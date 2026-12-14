@@ -138,7 +138,10 @@ fn an_effect_still_running_at_the_end_fails_an_exhaustive_store() {
     let mut store = store();
     store.send(Action::Wait, |_| {});
     let failure = store.try_finish().unwrap_err();
-    assert!(matches!(failure, TestFailure::StillRunning { count: 1, .. }));
+    assert!(matches!(
+        failure,
+        TestFailure::StillRunning { count: 1, .. }
+    ));
 }
 
 #[test]

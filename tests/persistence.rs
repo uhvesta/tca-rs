@@ -224,7 +224,9 @@ fn saves_wait_for_changes_to_pause_and_write_once() {
     clock.advance(Duration::from_millis(200));
     store.settle();
     assert_eq!(storage.saves.load(Ordering::SeqCst), 1);
-    let saved = LayoutCodec.decode(&storage.load("layout").unwrap().unwrap()).unwrap();
+    let saved = LayoutCodec
+        .decode(&storage.load("layout").unwrap().unwrap())
+        .unwrap();
     assert_eq!(saved.sidebar_width, 2);
     store.finish();
 }
@@ -292,7 +294,10 @@ fn a_file_save_replaces_the_old_copy_whole_and_leaves_no_temporary_files() {
     assert_eq!(storage.load("tabs").unwrap(), None);
     storage.save("tabs", b"one").unwrap();
     storage.save("tabs", b"two, longer").unwrap();
-    assert_eq!(storage.load("tabs").unwrap().as_deref(), Some(&b"two, longer"[..]));
+    assert_eq!(
+        storage.load("tabs").unwrap().as_deref(),
+        Some(&b"two, longer"[..])
+    );
     let names: Vec<String> = std::fs::read_dir(&folder)
         .unwrap()
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())

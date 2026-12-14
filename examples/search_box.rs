@@ -93,7 +93,11 @@ impl Reducer for Searching {
                 // Each keystroke replaces the wait before it. Sending
                 // `Paused` rather than searching here keeps the search,
                 // and its own id, in one place.
-                Effect::send(SearchAction::Paused(query)).debounce(TYPING, PAUSE, self.clock.clone())
+                Effect::send(SearchAction::Paused(query)).debounce(
+                    TYPING,
+                    PAUSE,
+                    self.clock.clone(),
+                )
             }
             SearchAction::Paused(query) => {
                 search.searching = Some(query.clone());
@@ -136,7 +140,9 @@ fn found(titles: &[&str]) -> Vec<String> {
 fn typing_quickly_searches_once_for_the_last_query() {
     let (mut store, clock, catalogue) = search_box();
     for query in ["d", "du", "dun", "dune"] {
-        store.send(SearchAction::Typed(query.into()), |s| s.query = query.into());
+        store.send(SearchAction::Typed(query.into()), |s| {
+            s.query = query.into()
+        });
         clock.advance(PAUSE / 2);
     }
     clock.advance(PAUSE);
@@ -161,7 +167,9 @@ fn a_newer_query_replaces_the_search_in_flight() {
     });
     // The search for "du" is under way when the person types more.
     clock.advance(LATENCY / 2);
-    store.send(SearchAction::Typed("dune m".into()), |s| s.query = "dune m".into());
+    store.send(SearchAction::Typed("dune m".into()), |s| {
+        s.query = "dune m".into()
+    });
     clock.advance(PAUSE);
     store.receive(SearchAction::Paused("dune m".into()), |s| {
         s.searching = Some("dune m".into());
@@ -187,7 +195,9 @@ fn a_search_about_to_answer_still_lands_while_the_person_types_on() {
     // Typing restarts the pause but leaves the search running, so its
     // answer lands before the pause ends, and the newer search follows.
     clock.advance(LATENCY - PAUSE / 3);
-    store.send(SearchAction::Typed("dun".into()), |s| s.query = "dun".into());
+    store.send(SearchAction::Typed("dun".into()), |s| {
+        s.query = "dun".into()
+    });
     clock.advance(PAUSE / 3);
     store.receive(
         SearchAction::Found(found(&["Dune", "Dune Messiah", "Dubliners"])),
@@ -215,7 +225,9 @@ fn clearing_the_box_stops_the_wait_and_the_search() {
     store.receive(SearchAction::Paused("du".into()), |s| {
         s.searching = Some("du".into());
     });
-    store.send(SearchAction::Typed("dub".into()), |s| s.query = "dub".into());
+    store.send(SearchAction::Typed("dub".into()), |s| {
+        s.query = "dub".into()
+    });
     store.send(SearchAction::Typed(String::new()), |s| {
         s.query.clear();
         s.searching = None;

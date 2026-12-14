@@ -162,9 +162,13 @@ fn editing(text: &str) -> Editor {
 #[test]
 fn a_presented_sheet_takes_its_actions_and_dismissing_it_stops_its_effects() {
     let (mut store, clock) = inbox();
-    store.send(InboxAction::NewDraft, |s| s.sheet.present(Editor::default()));
+    store.send(InboxAction::NewDraft, |s| {
+        s.sheet.present(Editor::default())
+    });
     store.send(
-        InboxAction::Sheet(PresentationAction::Presented(EditorAction::Type("hi".into()))),
+        InboxAction::Sheet(PresentationAction::Presented(EditorAction::Type(
+            "hi".into(),
+        ))),
         |s| s.sheet = PresentationState::presenting(editing("hi")),
     );
     store.send(
@@ -191,9 +195,13 @@ fn a_presented_sheet_takes_its_actions_and_dismissing_it_stops_its_effects() {
 #[test]
 fn a_sheet_dismisses_itself_once_its_work_is_done() {
     let (mut store, clock) = inbox();
-    store.send(InboxAction::NewDraft, |s| s.sheet.present(Editor::default()));
+    store.send(InboxAction::NewDraft, |s| {
+        s.sheet.present(Editor::default())
+    });
     store.send(
-        InboxAction::Sheet(PresentationAction::Presented(EditorAction::Type("hi".into()))),
+        InboxAction::Sheet(PresentationAction::Presented(EditorAction::Type(
+            "hi".into(),
+        ))),
         |s| s.sheet = PresentationState::presenting(editing("hi")),
     );
     store.send(
@@ -223,7 +231,9 @@ fn a_sheet_dismisses_itself_once_its_work_is_done() {
 #[test]
 fn a_sheet_that_dismisses_itself_stops_its_effects() {
     let (mut store, clock) = inbox();
-    store.send(InboxAction::NewDraft, |s| s.sheet.present(Editor::default()));
+    store.send(InboxAction::NewDraft, |s| {
+        s.sheet.present(Editor::default())
+    });
     store.send(
         InboxAction::Sheet(PresentationAction::Presented(EditorAction::StartTicking)),
         |_| {},
@@ -343,7 +353,10 @@ fn the_parent_pops_a_screen_and_its_late_actions_are_dropped() {
     store.send(InboxAction::Path(StackAction::Push(editing("c"))), |s| {
         s.path.push(editing("c"));
     });
-    assert_eq!(store.state().path.last().map(|(id, _)| id), Some(StackElementId(1)));
+    assert_eq!(
+        store.state().path.last().map(|(id, _)| id),
+        Some(StackElementId(1))
+    );
     store.finish();
 }
 

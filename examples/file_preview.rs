@@ -315,7 +315,10 @@ fn closing_the_preview_stops_its_load_and_late_actions_are_dropped() {
     store.send(FolderAction::ClosePreview, |s| s.preview = None);
     clock.advance(Duration::from_secs(1));
     // One sent by hand finds no preview, and does nothing.
-    store.send(FolderAction::Preview(PreviewAction::Loaded("late".into())), |_| {});
+    store.send(
+        FolderAction::Preview(PreviewAction::Loaded("late".into())),
+        |_| {},
+    );
     store.finish();
 }
 

@@ -93,9 +93,9 @@ impl Reducer for Listing {
                 screen.entries = Some(entries);
                 Effect::none()
             }
-            ScreenAction::OpenFolder(name) => {
-                Effect::send(ScreenAction::Delegate(ScreenDelegate::Open(screen.child(&name))))
-            }
+            ScreenAction::OpenFolder(name) => Effect::send(ScreenAction::Delegate(
+                ScreenDelegate::Open(screen.child(&name)),
+            )),
             // On a stack this pops the screen. On the root, which nothing
             // presented, it's ignored: there's nowhere to go back to.
             ScreenAction::Back => Effect::dismiss(),
@@ -163,10 +163,16 @@ fn disk() -> HashMap<String, Vec<Entry>> {
     HashMap::from([
         (
             "/".to_owned(),
-            vec![Entry::Folder("photos".into()), Entry::File("todo.txt".into())],
+            vec![
+                Entry::Folder("photos".into()),
+                Entry::File("todo.txt".into()),
+            ],
         ),
         ("/photos".to_owned(), vec![Entry::Folder("2026".into())]),
-        ("/photos/2026".to_owned(), vec![Entry::File("lake.jpg".into())]),
+        (
+            "/photos/2026".to_owned(),
+            vec![Entry::File("lake.jpg".into())],
+        ),
     ])
 }
 
@@ -204,26 +210,43 @@ fn opening_folders_drills_down_and_each_screen_loads_its_own_listing() {
     let (mut store, clock) = browser();
     store.send(BrowserAction::Root(ScreenAction::Load), |_| {});
     clock.advance(Duration::from_secs(1));
-    store.receive(BrowserAction::Root(ScreenAction::Loaded(disk()["/"].clone())), |s| {
-        s.root.entries = Some(disk()["/"].clone());
-    });
-    store.send(BrowserAction::Root(ScreenAction::OpenFolder("photos".into())), |_| {});
+    store.receive(
+        BrowserAction::Root(ScreenAction::Loaded(disk()["/"].clone())),
+        |s| {
+            s.root.entries = Some(disk()["/"].clone());
+        },
+    );
+    store.send(
+        BrowserAction::Root(ScreenAction::OpenFolder("photos".into())),
+        |_| {},
+    );
     store.receive(BrowserAction::Root(opens("/photos")), |s| {
         s.path.push(FolderScreen::new("/photos"));
     });
     clock.advance(Duration::from_secs(1));
-    store.receive(element(0, ScreenAction::Loaded(disk()["/photos"].clone())), |s| {
-        listed(s, 0, disk()["/photos"].clone());
-    });
+    store.receive(
+        element(0, ScreenAction::Loaded(disk()["/photos"].clone())),
+        |s| {
+            listed(s, 0, disk()["/photos"].clone());
+        },
+    );
     store.send(element(0, ScreenAction::OpenFolder("2026".into())), |_| {});
     store.receive(element(0, opens("/photos/2026")), |s| {
         s.path.push(FolderScreen::new("/photos/2026"));
     });
     clock.advance(Duration::from_secs(1));
-    store.receive(element(1, ScreenAction::Loaded(disk()["/photos/2026"].clone())), |s| {
-        listed(s, 1, disk()["/photos/2026"].clone());
-    });
-    let shown: Vec<&str> = store.state().path.iter().map(|(_, s)| s.path.as_str()).collect();
+    store.receive(
+        element(1, ScreenAction::Loaded(disk()["/photos/2026"].clone())),
+        |s| {
+            listed(s, 1, disk()["/photos/2026"].clone());
+        },
+    );
+    let shown: Vec<&str> = store
+        .state()
+        .path
+        .iter()
+        .map(|(_, s)| s.path.as_str())
+        .collect();
     assert_eq!(shown, ["/photos", "/photos/2026"]);
 }
 
@@ -256,14 +279,20 @@ fn going_back_from_a_screen_pops_it_and_leaves_the_one_below_loading() {
         s.path.push(FolderScreen::new("/photos/2026"));
     });
     store.send(element(1, ScreenAction::Back), |_| {});
-    store.receive(BrowserAction::Path(StackAction::PopFrom(StackElementId(1))), |s| {
-        s.path = [FolderScreen::new("/photos")].into_iter().collect();
-    });
+    store.receive(
+        BrowserAction::Path(StackAction::PopFrom(StackElementId(1))),
+        |s| {
+            s.path = [FolderScreen::new("/photos")].into_iter().collect();
+        },
+    );
     clock.advance(Duration::from_secs(1));
     // Only the screen still there gets its listing.
-    store.receive(element(0, ScreenAction::Loaded(disk()["/photos"].clone())), |s| {
-        listed(s, 0, disk()["/photos"].clone());
-    });
+    store.receive(
+        element(0, ScreenAction::Loaded(disk()["/photos"].clone())),
+        |s| {
+            listed(s, 0, disk()["/photos"].clone());
+        },
+    );
     store.finish();
 }
 

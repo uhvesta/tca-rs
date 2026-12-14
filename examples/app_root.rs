@@ -157,7 +157,11 @@ impl Reducer for Working {
     type State = Workspace;
     type Action = WorkspaceAction;
 
-    fn reduce(&self, workspace: &mut Workspace, action: WorkspaceAction) -> Effect<WorkspaceAction> {
+    fn reduce(
+        &self,
+        workspace: &mut Workspace,
+        action: WorkspaceAction,
+    ) -> Effect<WorkspaceAction> {
         match action {
             WorkspaceAction::Select(tab) => {
                 workspace.tab = tab;
@@ -175,7 +179,9 @@ impl Reducer for Working {
                     .map(move |action| WorkspaceAction::Row(id, action))
             }
             WorkspaceAction::SignOutTapped => {
-                workspace.sign_out.present(sign_out_alert(&workspace.account));
+                workspace
+                    .sign_out
+                    .present(sign_out_alert(&workspace.account));
                 Effect::none()
             }
             WorkspaceAction::SignOut(tap) => match alert(&mut workspace.sign_out, tap) {
@@ -285,23 +291,33 @@ fn signed_in_workspace(app: &mut App) -> &mut Workspace {
 #[test]
 fn signing_in_opens_the_inbox_tab_and_tabs_switch() {
     let (mut store, _clock) = signed_in();
-    store.send(AppAction::Workspace(WorkspaceAction::Select(Tab::Done)), |s| {
-        signed_in_workspace(s).tab = Tab::Done;
-    });
-    store.send(AppAction::Workspace(WorkspaceAction::Select(Tab::Inbox)), |s| {
-        signed_in_workspace(s).tab = Tab::Inbox;
-    });
+    store.send(
+        AppAction::Workspace(WorkspaceAction::Select(Tab::Done)),
+        |s| {
+            signed_in_workspace(s).tab = Tab::Done;
+        },
+    );
+    store.send(
+        AppAction::Workspace(WorkspaceAction::Select(Tab::Inbox)),
+        |s| {
+            signed_in_workspace(s).tab = Tab::Inbox;
+        },
+    );
 }
 
 #[test]
 fn a_snoozed_reminder_comes_back_after_the_snooze() {
     let (mut store, clock) = signed_in();
     store.send(row(1, RowAction::Snooze), |s| {
-        signed_in_workspace(s).inbox.update(&ReminderId(1), |r| r.snoozed = true);
+        signed_in_workspace(s)
+            .inbox
+            .update(&ReminderId(1), |r| r.snoozed = true);
     });
     clock.advance(SNOOZE_FOR);
     store.receive(row(1, RowAction::Woke), |s| {
-        signed_in_workspace(s).inbox.update(&ReminderId(1), |r| r.snoozed = false);
+        signed_in_workspace(s)
+            .inbox
+            .update(&ReminderId(1), |r| r.snoozed = false);
     });
 }
 
@@ -309,7 +325,9 @@ fn a_snoozed_reminder_comes_back_after_the_snooze() {
 fn a_reminder_marked_done_moves_from_the_inbox_to_done_and_never_wakes() {
     let (mut store, clock) = signed_in();
     store.send(row(1, RowAction::Snooze), |s| {
-        signed_in_workspace(s).inbox.update(&ReminderId(1), |r| r.snoozed = true);
+        signed_in_workspace(s)
+            .inbox
+            .update(&ReminderId(1), |r| r.snoozed = true);
     });
     store.send(row(1, RowAction::Done), |_| {});
     store.receive(row(1, RowAction::Delegate(RowDelegate::Done)), |s| {
@@ -325,7 +343,9 @@ fn a_reminder_marked_done_moves_from_the_inbox_to_done_and_never_wakes() {
 fn the_sign_out_alert_offers_a_destructive_sign_out_and_a_way_back() {
     let (mut store, _clock) = signed_in();
     store.send(AppAction::Workspace(WorkspaceAction::SignOutTapped), |s| {
-        signed_in_workspace(s).sign_out.present(sign_out_alert("sam"));
+        signed_in_workspace(s)
+            .sign_out
+            .present(sign_out_alert("sam"));
     });
     let roles: Vec<ButtonRole> = store
         .state()
@@ -354,7 +374,9 @@ fn tap(store: &mut TestStore<Root>, role: ButtonRole) -> AppAction {
 fn staying_closes_the_alert_and_keeps_the_workspace() {
     let (mut store, _clock) = signed_in();
     store.send(AppAction::Workspace(WorkspaceAction::SignOutTapped), |s| {
-        signed_in_workspace(s).sign_out.present(sign_out_alert("sam"));
+        signed_in_workspace(s)
+            .sign_out
+            .present(sign_out_alert("sam"));
     });
     let stay = tap(&mut store, ButtonRole::Cancel);
     store.send(stay, |s| {
@@ -368,11 +390,15 @@ fn signing_out_drops_the_workspace_and_stops_every_snooze() {
     let (mut store, clock) = signed_in();
     for id in [1, 2] {
         store.send(row(id, RowAction::Snooze), |s| {
-            signed_in_workspace(s).inbox.update(&ReminderId(id), |r| r.snoozed = true);
+            signed_in_workspace(s)
+                .inbox
+                .update(&ReminderId(id), |r| r.snoozed = true);
         });
     }
     store.send(AppAction::Workspace(WorkspaceAction::SignOutTapped), |s| {
-        signed_in_workspace(s).sign_out.present(sign_out_alert("sam"));
+        signed_in_workspace(s)
+            .sign_out
+            .present(sign_out_alert("sam"));
     });
     let sign_out = tap(&mut store, ButtonRole::Destructive);
     store.send(sign_out, |s| {
@@ -398,7 +424,9 @@ fn signing_in_again_starts_a_fresh_workspace() {
         workspace.done.push("Renew passport".into());
     });
     store.send(AppAction::Workspace(WorkspaceAction::SignOutTapped), |s| {
-        signed_in_workspace(s).sign_out.present(sign_out_alert("sam"));
+        signed_in_workspace(s)
+            .sign_out
+            .present(sign_out_alert("sam"));
     });
     let sign_out = tap(&mut store, ButtonRole::Destructive);
     store.send(sign_out, |s| {
