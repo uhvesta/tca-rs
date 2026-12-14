@@ -1,0 +1,3 @@
+# Format with: cargo fmt
+edition = "2024"
+max_width = 100

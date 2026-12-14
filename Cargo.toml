@@ -1,0 +1,79 @@
+[package]
+name = "tca-rust"
+description = "A Rust take on The Composable Architecture: reducers, effects that can be cancelled, a store on its own thread, and an exhaustive test store."
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.0"
+license = "MIT"
+repository = "https://github.com/uhvesta/tca-rs"
+readme = "README.md"
+keywords = ["architecture", "reducer", "state", "effects", "testing"]
+categories = ["asynchronous", "gui", "development-tools::testing"]
+
+[lib]
+name = "tca"
+path = "src/lib.rs"
+
+[dependencies]
+tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
+thiserror = "2.0.21"
+
+[[example]]
+name = "app_root"
+crate-type = ["lib"]
+test = true
+
+[[example]]
+name = "attached_upload"
+crate-type = ["lib"]
+test = true
+
+[[example]]
+name = "chat_composer"
+crate-type = ["lib"]
+test = true
+
+[[example]]
+name = "file_browser"
+crate-type = ["lib"]
+test = true
+
+[[example]]
+name = "file_preview"
+crate-type = ["lib"]
+test = true
+
+[[example]]
+name = "library_client"
+crate-type = ["lib"]
+test = true
+
+[[example]]
+name = "live_thread"
+crate-type = ["lib"]
+test = true
+
+[[example]]
+name = "reading_list"
+crate-type = ["lib"]
+test = true
+
+[[example]]
+name = "request_inbox"
+crate-type = ["lib"]
+test = true
+
+[[example]]
+name = "saved_preferences"
+crate-type = ["lib"]
+test = true
+
+[[example]]
+name = "search_box"
+crate-type = ["lib"]
+test = true
+
+[[example]]
+name = "shared_settings"
+crate-type = ["lib"]
+test = true
